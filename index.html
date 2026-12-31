@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="hu">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#181818">
+<title>Fénybe merülve · Abraham Menashe</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#181818;color:#eee9df;font:15px system-ui;height:100vh;height:100dvh;display:grid;place-items:center}
+main{width:min(100%,620px);height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:max(6px,env(safe-area-inset-top)) 12px max(6px,env(safe-area-inset-bottom))}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{padding-left:6px;letter-spacing:.15em;font-size:11px;text-transform:uppercase}
+button{color:inherit;background:none;border:none;cursor:pointer;font:inherit;min-width:46px;min-height:48px}
+button:disabled{opacity:.23;cursor:default}
+button:hover:enabled{color:#e7ad72}
+#stage{min-height:0;display:grid;place-items:center;touch-action:pan-y pinch-zoom;overflow:hidden}
+article{width:min(100%,62vh);width:min(100%,62dvh);height:100%;max-height:145vw;background:#eeeae0;color:#242321;display:flex;flex-direction:column;justify-content:center;text-align:center;align-items:center;padding:6%;overflow:auto}
+h1{font:normal clamp(38px,min(14vw,8dvh),84px)/.98 Georgia,serif;letter-spacing:-.055em;margin:0}
+em{font-weight:400}
+p{font:italic clamp(16px,4.4vw,23px)/1.45 Georgia,serif}
+small{font:11px/1.6 system-ui;letter-spacing:.08em}
+a{color:inherit;text-underline-offset:5px}
+.sun{width:min(46vw,28dvh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 68% 32%,#fffdf3 1%,#f7d8aa 21%,#a58360 41%,#382f29 64%,#171715 80%);margin-bottom:6dvh;flex:none}
+footer button{font-size:26px}
+input[type=range]{accent-color:#e4b47e;min-width:0;width:100%;height:44px}
+output{white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+figure{margin:0;display:flex;width:100%;height:100%;min-height:0;flex-direction:column}
+img{object-fit:contain;min-height:0;flex:1;width:100%}
+figcaption{max-height:36%;overflow:auto;padding:12px;font:18px/1.5 Georgia,serif;white-space:pre-line}
+@media(max-height:500px){.sun{display:none}article{width:100%;padding:4px}p{margin:7px}}
+</style>
+<main>
+<header>Abraham Menashe<button id="open" aria-label="Oldalképek megnyitása" title="Oldalképek megnyitása"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 19V5h7l3 3h10v11zM8 13h8m-4-4v8"/></svg></button></header>
+<input hidden id="files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple>
+<section id="stage" aria-label="Könyvoldal"></section>
+<footer><button id="prev" aria-label="Előző oldal">←</button><input id="seek" type="range" min="1" aria-label="Ugrás oldalra"><output aria-live="polite" id="count"></output><button id="next" aria-label="Következő oldal">→</button></footer>
+</main>
+<template id="cover"><article><div class="sun"></div><h1>Fénybe<br><em>merülve</em></h1><p>Egy élet a fényképezés jegyében</p></article></template>
+<template id="credits"><article><small>ABRAHAM MENASHE</small><p lang="en">Dipping Into Light<br>A Lifetime of Photography</p><small>Minden fénykép © Abraham Menashe</small><p><a href="https://dippingintolight.com/menashe_books/book13/" target="_blank" rel="noopener">Az eredeti kötet ↗</a></p><div id="empty">A belső oldalak még hiányoznak.<br><button onclick="document.querySelector('#files').click()"><u>Oldalképek megnyitása</u></button></div></article></template>
+<script>
+const pages = [];
+const $=id=>document.getElementById(id);
+let pos=0, start=null;
+function show(n){
+ const old=pos;
+ pos=Math.max(0,Math.min(pages.length+1,n));
+ const stage=$('stage'),page=pages[pos-1];
+ if(page){
+  const fig=document.createElement('figure'),img=new Image();
+  img.alt=page.alt||pos+'. könyvoldal';
+  img.onerror=()=>img.alt='Nem sikerült betölteni a képet. '+img.alt;
+  img.src=page.src;fig.append(img);
+  if(page.hu){const cap=document.createElement('figcaption');cap.textContent=page.hu;fig.append(cap)}
+  stage.replaceChildren(fig);
+ }else{
+  stage.replaceChildren($(pos?'credits':'cover').content.cloneNode(true));
+  if(pos&&pages.length)$('empty').remove();
+ }
+ if(old!==pos&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  stage.firstElementChild.animate([{transform:'translateX('+Math.sign(pos-old)*18+'px)',opacity:.45},{transform:'none',opacity:1}],{duration:210});
+ $('seek').max=pages.length+2;$('seek').value=pos+1;
+ $('count').textContent=(pos+1)+' / '+(pages.length+2);
+ $('prev').disabled=!pos;$('next').disabled=pos===pages.length+1;
+}
+$('open').onclick=()=>$('files').click();
+$('files').onchange=e=>{
+ const items=[...e.target.files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,'hu',{numeric:true}));
+ if(!items.length)return;
+ pages.forEach(p=>{if(p.src.startsWith('blob:'))URL.revokeObjectURL(p.src)});
+ pages.splice(0,pages.length,...items.map(f=>({src:URL.createObjectURL(f),alt:f.name})));show(1);e.target.value='';
+};
+$('prev').onclick=()=>show(pos-1);$('next').onclick=()=>show(pos+1);
+$('seek').oninput=e=>show(+e.target.value-1);
+document.onkeydown=e=>{if(e.target===$('seek'))return;
+ if(e.key==='ArrowRight')show(pos+1);if(e.key==='ArrowLeft')show(pos-1)};
+$('stage').ontouchstart=e=>start=e.touches.length===1?e.touches[0]:null;
+$('stage').ontouchcancel=()=>start=null;
+$('stage').ontouchend=e=>{
+ if(!start||e.touches.length)return;
+ const t=e.changedTouches[0],x=start.clientX-t.clientX,y=start.clientY-t.clientY;start=null;
+ if(Math.abs(x)>Math.max(42,Math.abs(y)*1.5))show(pos+Math.sign(x));
+};
+show(0);
+</script>
+</html>
